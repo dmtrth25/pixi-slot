@@ -1,0 +1,7 @@
+export enum GameState {
+  BOOT = 'BOOT',
+  IDLE = 'IDLE',
+  SPINNING = 'SPINNING',
+  EVALUATING = 'EVALUATING',
+  WIN_PRESENTATION = 'WIN_PRESENTATION',
+}
