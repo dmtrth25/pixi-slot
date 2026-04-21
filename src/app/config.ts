@@ -25,9 +25,9 @@ export const GAME_CONFIG = {
   },
 
   spinButton: {
-    x: 980,
+    x: 995,
     y: 585,
-    width: 180,
+    width: 150,
     height: 64,
   },
 } as const

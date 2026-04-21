@@ -7,6 +7,7 @@ export class Reel extends Container {
   private cells: Container[] = []
   private backgrounds: Graphics[] = []
   private labels: Text[] = []
+  private frames: Graphics[] = []
 
   private readonly rows: number
   private readonly cellWidth: number
@@ -29,11 +30,19 @@ export class Reel extends Container {
       bg.roundRect(0, 0, this.cellWidth, this.cellHeight - 8, 14)
       bg.fill(0x24263f)
 
+      const frame = new Graphics()
+      frame.roundRect(4, 4, this.cellWidth - 8, this.cellHeight - 16, 12)
+      frame.stroke({
+        width: 2,
+        color: 0xffffff,
+        alpha: 0.18,
+      })
+
       const text = new Text({
         text: '?',
         style: {
           fill: 0xffffff,
-          fontSize: 40,
+          fontSize: 38,
           fontWeight: 'bold',
         },
       })
@@ -43,9 +52,11 @@ export class Reel extends Container {
       text.y = (this.cellHeight - 8) / 2
 
       cell.addChild(bg)
+      cell.addChild(frame)
       cell.addChild(text)
 
       this.backgrounds.push(bg)
+      this.frames.push(frame)
       this.labels.push(text)
       this.cells.push(cell)
       this.addChild(cell)
@@ -57,11 +68,20 @@ export class Reel extends Container {
       const symbol = SYMBOLS.find(item => item.id === symbols[index])
 
       const bg = this.backgrounds[index]
+      const frame = this.frames[index]
       const text = this.labels[index]
 
       bg.clear()
       bg.roundRect(0, 0, this.cellWidth, this.cellHeight - 8, 14)
       bg.fill(symbol?.color ?? 0x24263f)
+
+      frame.clear()
+      frame.roundRect(4, 4, this.cellWidth - 8, this.cellHeight - 16, 12)
+      frame.stroke({
+        width: 2,
+        color: 0xffffff,
+        alpha: 0.18,
+      })
 
       text.text = symbol?.label ?? '?'
     })
@@ -69,9 +89,9 @@ export class Reel extends Container {
 
   async playSpinAnimation(isTurbo = false) {
     const startY = this.y
-    const distance = isTurbo ? 10 : 18
-    const duration = isTurbo ? 0.07 : 0.12
-    const repeat = isTurbo ? 5 : 8
+    const distance = isTurbo ? 12 : 22
+    const duration = isTurbo ? 0.06 : 0.1
+    const repeat = isTurbo ? 5 : 7
 
     await gsap.fromTo(
       this,
@@ -82,6 +102,18 @@ export class Reel extends Container {
         repeat,
         yoyo: true,
         ease: 'power1.inOut',
+      },
+    )
+  }
+
+  async playStopBounce(isTurbo = false) {
+    await gsap.fromTo(
+      this,
+      { y: this.y - (isTurbo ? 4 : 8) },
+      {
+        y: this.y,
+        duration: isTurbo ? 0.08 : 0.14,
+        ease: 'back.out(2)',
       },
     )
   }

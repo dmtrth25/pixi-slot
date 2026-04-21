@@ -1,15 +1,17 @@
 import { Application, Container, Graphics, Text } from 'pixi.js'
 import gsap from 'gsap'
 import { GAME_CONFIG } from '../../app/config'
+import { AudioManager } from '../../core/audio/AudioManager'
 import { EventBus } from '../../core/events/EventBus'
 import { EVENT_TYPES } from '../../core/events/eventTypes'
 import { GameStateMachine } from '../../core/state/GameStateMachine'
 import { GameState } from '../../core/state/gameStates'
-import { ReelController } from '../reels/ReelController'
+import { PAYLINES } from '../../domain/config/paylines'
+import { BalanceManager } from '../logic/BalanceManager'
 import { SpinEngine } from '../logic/SpinEngine'
 import { WinCalculator } from '../logic/WinCalculator'
-import { BalanceManager } from '../logic/BalanceManager'
-import { PAYLINES } from '../../domain/config/paylines'
+import { ReelController } from '../reels/ReelController'
+import { PaylineOverlay } from '../ui/PaylineOverlay'
 
 type ToggleButtonView = {
   button: Graphics
@@ -27,6 +29,8 @@ export class GameScene {
   private readonly eventBus: EventBus
   private readonly stateMachine: GameStateMachine
 
+  private readonly audioManager = new AudioManager()
+
   private reelController = new ReelController(
     GAME_CONFIG.reels.columns,
     GAME_CONFIG.reels.rows,
@@ -34,6 +38,8 @@ export class GameScene {
     GAME_CONFIG.reels.cellHeight,
     GAME_CONFIG.reels.gap,
   )
+
+  private paylineOverlay = new PaylineOverlay()
 
   private spinEngine = new SpinEngine(GAME_CONFIG.reels.columns, GAME_CONFIG.reels.rows)
 
@@ -53,6 +59,7 @@ export class GameScene {
 
   private autoplayView!: ToggleButtonView
   private turboView!: ToggleButtonView
+  private soundView!: ToggleButtonView
 
   private autoplayEnabled = false
   private turboEnabled = false
@@ -108,7 +115,7 @@ export class GameScene {
 
   private drawHeader() {
     const title = new Text({
-      text: 'Florida Spin Demo',
+      text: 'Florida Spin',
       style: {
         fill: 0xffffff,
         fontSize: 36,
@@ -160,7 +167,12 @@ export class GameScene {
   private drawReels() {
     this.reelController.x = GAME_CONFIG.reels.x
     this.reelController.y = GAME_CONFIG.reels.y
+
+    this.paylineOverlay.x = GAME_CONFIG.reels.x
+    this.paylineOverlay.y = GAME_CONFIG.reels.y
+
     this.root.addChild(this.reelController)
+    this.root.addChild(this.paylineOverlay)
   }
 
   private drawHud() {
@@ -240,7 +252,7 @@ export class GameScene {
       text: label,
       style: {
         fill: 0xffffff,
-        fontSize: 18,
+        fontSize: 16,
         fontWeight: 'bold',
       },
     })
@@ -271,8 +283,9 @@ export class GameScene {
     this.minusBetButton = this.createSmallButton(300, 600, '-')
     this.plusBetButton = this.createSmallButton(370, 600, '+')
 
-    this.autoplayView = this.createToggleButton(720, 598, 120, 44, 'AUTOPLAY')
-    this.turboView = this.createToggleButton(850, 598, 110, 44, 'TURBO')
+    this.autoplayView = this.createToggleButton(620, 598, 120, 44, 'AUTOPLAY')
+    this.turboView = this.createToggleButton(750, 598, 100, 44, 'TURBO')
+    this.soundView = this.createToggleButton(860, 598, 120, 44, 'SOUND ON')
 
     this.spinButton = new Graphics()
     this.spinButton.roundRect(
@@ -302,17 +315,20 @@ export class GameScene {
     this.root.addChild(this.spinButton, this.spinButtonLabel)
 
     this.spinButton.on('pointertap', () => {
+      void this.audioManager.playClick()
       this.eventBus.emit(EVENT_TYPES.SPIN_REQUESTED)
     })
 
     this.plusBetButton.on('pointertap', () => {
       if (!this.stateMachine.is(GameState.IDLE)) return
+      void this.audioManager.playClick()
       this.balanceManager.increaseBet()
       this.refreshHud()
     })
 
     this.minusBetButton.on('pointertap', () => {
       if (!this.stateMachine.is(GameState.IDLE)) return
+      void this.audioManager.playClick()
       this.balanceManager.decreaseBet()
       this.refreshHud()
     })
@@ -320,6 +336,7 @@ export class GameScene {
     this.autoplayView.button.on('pointertap', () => {
       if (!this.stateMachine.is(GameState.IDLE)) return
 
+      void this.audioManager.playClick()
       this.autoplayEnabled = !this.autoplayEnabled
       this.refreshToggleButtons()
 
@@ -335,9 +352,16 @@ export class GameScene {
     this.turboView.button.on('pointertap', () => {
       if (!this.stateMachine.is(GameState.IDLE)) return
 
+      void this.audioManager.playClick()
       this.turboEnabled = !this.turboEnabled
       this.refreshToggleButtons()
       this.setStatus(this.turboEnabled ? 'Turbo enabled' : 'Turbo disabled')
+    })
+
+    this.soundView.button.on('pointertap', () => {
+      void this.audioManager.toggle()
+      this.refreshToggleButtons()
+      this.setStatus(this.audioManager.isEnabled() ? 'Sound enabled' : 'Sound disabled')
     })
   }
 
@@ -346,6 +370,7 @@ export class GameScene {
       if (!this.stateMachine.is(GameState.IDLE)) return
 
       this.clearAutoplayTimer()
+      this.paylineOverlay.clearLines()
 
       if (!this.balanceManager.canSpin()) {
         this.autoplayEnabled = false
@@ -360,6 +385,7 @@ export class GameScene {
       this.refreshHud()
       this.setStatus(this.turboEnabled ? 'Turbo spin...' : 'Spinning...')
       this.animateSpinButton()
+      void this.audioManager.playSpin()
 
       const result = this.spinEngine.spin()
       await this.reelController.animateSpin(this.turboEnabled)
@@ -374,9 +400,15 @@ export class GameScene {
         this.refreshHud()
         this.stateMachine.setState(GameState.WIN_PRESENTATION)
         this.setStatus(`Win! ${this.balanceManager.getWin()}`)
+        void this.audioManager.playWin()
 
         win.winningLines.forEach(lineIndex => {
-          this.reelController.highlightLine(PAYLINES[lineIndex])
+          const line = PAYLINES[lineIndex]
+
+          this.reelController.highlightLine(line)
+
+          const points = this.reelController.getCellCenterPoints(line)
+          this.paylineOverlay.showLine(points, 0xffffff)
         })
 
         await gsap.fromTo(
@@ -451,9 +483,11 @@ export class GameScene {
   private refreshToggleButtons() {
     this.redrawToggle(this.autoplayView, this.autoplayEnabled ? 0x6c5ce7 : 0x2b2f5c)
     this.redrawToggle(this.turboView, this.turboEnabled ? 0xe17055 : 0x2b2f5c)
+    this.redrawToggle(this.soundView, this.audioManager.isEnabled() ? 0x00b894 : 0x2b2f5c)
 
     this.autoplayView.label.text = this.autoplayEnabled ? 'AUTOPLAY ON' : 'AUTOPLAY'
     this.turboView.label.text = this.turboEnabled ? 'TURBO ON' : 'TURBO'
+    this.soundView.label.text = this.audioManager.isEnabled() ? 'SOUND ON' : 'SOUND OFF'
   }
 
   private setStatus(text: string) {

@@ -43,12 +43,24 @@ export class ReelController extends Container {
   async animateSpin(isTurbo = false) {
     for (let i = 0; i < this.reels.length; i++) {
       await this.reels[i].playSpinAnimation(isTurbo)
+      await this.reels[i].playStopBounce(isTurbo)
     }
   }
 
   highlightLine(line: number[]) {
     this.reels.forEach((reel, reelIndex) => {
       reel.pulseWin([line[reelIndex]])
+    })
+  }
+
+  getCellCenterPoints(line: number[]) {
+    return this.reels.map((reel, reelIndex) => {
+      const rowIndex = line[reelIndex]
+
+      return {
+        x: reel.x + this.cellWidth / 2,
+        y: rowIndex * this.cellHeight + (this.cellHeight - 8) / 2,
+      }
     })
   }
 }
