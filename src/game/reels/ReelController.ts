@@ -5,14 +5,19 @@ import type { SpinResult } from '../../domain/models/types'
 export class ReelController extends Container {
   private reels: Reel[] = []
 
-  constructor(
-    private readonly columns: number,
-    private readonly rows: number,
-    private readonly cellWidth: number,
-    private readonly cellHeight: number,
-    private readonly gap: number,
-  ) {
+  private readonly columns: number
+  private readonly rows: number
+  private readonly cellWidth: number
+  private readonly cellHeight: number
+  private readonly gap: number
+
+  constructor(columns: number, rows: number, cellWidth: number, cellHeight: number, gap: number) {
     super()
+    this.columns = columns
+    this.rows = rows
+    this.cellWidth = cellWidth
+    this.cellHeight = cellHeight
+    this.gap = gap
     this.build()
   }
 
@@ -31,9 +36,13 @@ export class ReelController extends Container {
     })
   }
 
-  async animateSpin() {
+  clearEffects() {
+    this.reels.forEach(reel => reel.clearEffects())
+  }
+
+  async animateSpin(isTurbo = false) {
     for (let i = 0; i < this.reels.length; i++) {
-      await this.reels[i].playSpinAnimation(i * 0.08)
+      await this.reels[i].playSpinAnimation(isTurbo)
     }
   }
 

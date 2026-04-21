@@ -2,10 +2,13 @@ import { SYMBOLS } from '../../domain/config/symbols'
 import type { SpinResult, SymbolId } from '../../domain/models/types'
 
 export class SpinEngine {
-  constructor(
-    private readonly columns: number,
-    private readonly rows: number,
-  ) {}
+  private readonly columns: number
+  private readonly rows: number
+
+  constructor(columns: number, rows: number) {
+    this.columns = columns
+    this.rows = rows
+  }
 
   spin(): SpinResult {
     const result: SymbolId[][] = []
